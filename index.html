@@ -19,10 +19,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="gold-favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="gold-apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="gold-apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="اختبارات نبهان">
+<meta name="application-name" content="اختبارات نبهان">
 <style>
 :root{--bg:#071634;--gold:#e3b84f;--fg:#eef2fb}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:Tahoma,Arial,sans-serif;overflow:hidden}
@@ -38,13 +40,20 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 #inst{display:none;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:7;background:#0b2350;border:1px solid var(--gold);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:14px;line-height:1.7}
 #inst .row{display:flex;gap:10px;align-items:center;justify-content:space-between}
 #inst .x{background:transparent;color:var(--fg);border:1px solid #445;padding:6px 10px}
+#guide{display:none;position:fixed;inset:0;z-index:8;background:rgba(3,10,26,.86);align-items:center;justify-content:center;padding:18px}
+#guide .box{max-width:420px;width:100%;background:#0b2350;border:2px solid var(--gold);border-radius:18px;padding:18px 18px 14px;line-height:1.9;font-size:16px}
+#guide h3{margin:0 0 8px;color:var(--gold);text-align:center;font-size:20px}
+#guide ol{margin:0;padding-right:22px}#guide li{margin:4px 0}
+#guide .k{display:inline-block;background:#fff;color:#071634;border-radius:6px;padding:0 6px;font-weight:700}
+#guide button{display:block;margin:12px auto 0;font:inherit;font-weight:700;background:var(--gold);color:#071634;border:0;border-radius:10px;padding:10px 26px;cursor:pointer}
 </style>
 </head>
 <body>
 <div id="splash"><img src="gold-icon-192.png" alt=""><b>اختبارات نبهان</b><div class="dots"><span></span><span></span><span></span></div></div>
 <div id="off"><img src="gold-icon-192.png" alt="" width="90" height="90" style="border-radius:50%"><b style="color:var(--gold)">لا يوجد اتصال بالإنترنت</b><div>المنصة تحتاج إلى الإنترنت. تأكد من الاتصال ثم اضغط إعادة المحاولة.</div><button onclick="location.reload()">إعادة المحاولة</button></div>
-<iframe id="app" title="اختبارات نبهان" allow="autoplay; clipboard-write; fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
+<iframe id="app" title="اختبارات نبهان" allow="autoplay; clipboard-write; fullscreen; web-share" referrerpolicy="no-referrer-when-downgrade"></iframe>
 <div id="inst"><div class="row"><div id="instTxt"></div><div style="display:flex;gap:6px"><button id="instBtn">تثبيت</button><button class="x" id="instX">لاحقًا</button></div></div></div>
+<div id="guide"><div class="box"><h3>📲 تثبيت تطبيق «اختبارات نبهان»</h3><div id="gTxt"></div><button id="gOk">حسنًا</button></div></div>
 <script>
 var URL_APP='https://script.google.com/macros/s/AKfycbxkxvJzET4HcWWsOQOcwGhQSQozt7u2WeXyGDFwFJqSgzhSlMouJNszBD1jkAg5lrKT/exec';
 var f=document.getElementById('app'),sp=document.getElementById('splash');
@@ -55,21 +64,33 @@ setTimeout(function(){sp.style.opacity='0';setTimeout(function(){sp.style.displa
 window.addEventListener('offline',function(){document.getElementById('off').style.display='flex'});
 var LOADED=false;f.addEventListener('load',function(){LOADED=true});
 window.addEventListener('online',function(){document.getElementById('off').style.display='none';if(!LOADED)f.src=f.src});
-window.addEventListener('message',function(e){try{if(!/\.googleusercontent\.com$/.test(new URL(e.origin).hostname))return;var d=e.data||{};if(d.nb==='save'&&d.u&&d.p){localStorage.setItem('nb_u',d.u);localStorage.setItem('nb_p',d.p);if(d.dv)localStorage.setItem('nb_dv',d.dv)}else if(d.nb==='clear'){localStorage.removeItem('nb_u');localStorage.removeItem('nb_p')}else if(d.nb==='reload'){if(e.source)e.source.postMessage({nb:'reloading'},e.origin);setTimeout(function(){location.reload()},200)}else if(d.nb==='exsave'&&typeof d.d==='string'){localStorage.setItem('nb_ex',d.d)}else if(d.nb==='exclear'){localStorage.removeItem('nb_ex')}else if(d.nb==='exget'){if(e.source)e.source.postMessage({nb:'exdata',d:localStorage.getItem('nb_ex')},e.origin)}else if(d.nb==='get'){var u=localStorage.getItem('nb_u'),p=localStorage.getItem('nb_p');if(u&&p&&e.source)e.source.postMessage({nb:'creds',u:u,p:p,dv:localStorage.getItem('nb_dv')||''},e.origin)}}catch(x){}});
+/* بيئة التثبيت */
+var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+var dp=null,ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var APPWIN=null,APPORG=null;
+function sendEnv(){try{if(APPWIN)APPWIN.postMessage({nb:'env',sa:standalone,ios:ios,can:!!dp},APPORG)}catch(e){}}
+function guide(){var g=document.getElementById('gTxt');
+ if(standalone){g.innerHTML='<p style="text-align:center">✅ التطبيق مثبّت على جهازك بالفعل.</p>'}
+ else if(ios){g.innerHTML='<ol><li>افتح هذا الرابط في متصفح <b>سفاري</b>.</li><li>اضغط زر المشاركة <span class="k">⬆︎</span> أسفل الشاشة.</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b>.</li><li>تأكد أن الاسم <b>«اختبارات نبهان»</b> ثم اضغط <b>«إضافة»</b>.</li></ol><p style="font-size:14px;color:#f7dc8c">إن كان عندك أيقونة قديمة سوداء باسم «اختبارات نبهان المحا…» فاحذفها، واستخدم الجديدة بالشعار الذهبي.</p>'}
+ else{g.innerHTML='<ol><li>افتح هذا الرابط في متصفح <b>Chrome</b>.</li><li>اضغط القائمة <span class="k">⋮</span> أعلى الشاشة.</li><li>اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</li></ol>'}
+ document.getElementById('guide').style.display='flex'}
+document.getElementById('gOk').onclick=function(){document.getElementById('guide').style.display='none'};
+function doInstall(){if(dp){dp.prompt();dp.userChoice.then(function(c){if(c&&c.outcome==='accepted'){standalone=true;sendEnv()}}).catch(function(){});dp=null;return}guide()}
+window.addEventListener('message',function(e){try{if(!/\.googleusercontent\.com$/.test(new URL(e.origin).hostname))return;var d=e.data||{};APPWIN=e.source;APPORG=e.origin;if(d.nb==='save'&&d.u&&d.p){localStorage.setItem('nb_u',d.u);localStorage.setItem('nb_p',d.p);if(d.dv)localStorage.setItem('nb_dv',d.dv)}else if(d.nb==='clear'){localStorage.removeItem('nb_u');localStorage.removeItem('nb_p')}else if(d.nb==='reload'){if(e.source)e.source.postMessage({nb:'reloading'},e.origin);setTimeout(function(){location.reload()},200)}else if(d.nb==='exsave'&&typeof d.d==='string'){localStorage.setItem('nb_ex',d.d)}else if(d.nb==='exclear'){localStorage.removeItem('nb_ex')}else if(d.nb==='exget'){if(e.source)e.source.postMessage({nb:'exdata',d:localStorage.getItem('nb_ex')},e.origin)}else if(d.nb==='get'){var u=localStorage.getItem('nb_u'),p=localStorage.getItem('nb_p');if(u&&p&&e.source)e.source.postMessage({nb:'creds',u:u,p:p,dv:localStorage.getItem('nb_dv')||''},e.origin)}else if(d.nb==='envget'){sendEnv()}else if(d.nb==='install'){doInstall()}}catch(x){}});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+window.addEventListener('appinstalled',function(){standalone=true;sendEnv()});
 /* دعوة التثبيت */
-var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 function seen(){try{return localStorage.getItem('nb_inst_x')}catch(e){return null}}
 function hide(){try{localStorage.setItem('nb_inst_x',Date.now())}catch(e){}document.getElementById('inst').style.display='none'}
 document.getElementById('instX').onclick=hide;
-var dp=null,ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;if(standalone||seen())return;
-  document.getElementById('instTxt').textContent='ثبّت تطبيق «اختبارات نبهان» على جهازك ليفتح بضغطة واحدة.';
-  document.getElementById('inst').style.display='block'});
-document.getElementById('instBtn').onclick=function(){if(dp){dp.prompt();dp.userChoice.finally(function(){hide()})}else hide()};
-if(ios&&!standalone&&!seen()){setTimeout(function(){
-  document.getElementById('instTxt').innerHTML='لتثبيت التطبيق على الآيفون/الآيباد: اضغط زر المشاركة <b>⬆︎</b> في سفاري ثم <b>«إضافة إلى الشاشة الرئيسية»</b>.';
-  document.getElementById('instBtn').style.display='none';document.getElementById('inst').style.display='block'},4000)}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;sendEnv();if(standalone||seen())return;
+document.getElementById('instTxt').textContent='ثبّت تطبيق «اختبارات نبهان» على جهازك ليفتح بضغطة واحدة.';
+document.getElementById('inst').style.display='block'});
+document.getElementById('instBtn').onclick=function(){hide();doInstall()};
+if(qs.get('install')){setTimeout(guide,1500)}
+else if(ios&&!standalone&&!seen()){setTimeout(function(){
+document.getElementById('instTxt').innerHTML='لتثبيت التطبيق على الآيفون/الآيباد: اضغط زر المشاركة <b>⬆︎</b> في سفاري ثم <b>«إضافة إلى الشاشة الرئيسية»</b>.';
+document.getElementById('instBtn').style.display='none';document.getElementById('inst').style.display='block'},4000)}
 </script>
 </body>
 </html>
